@@ -1,0 +1,100 @@
+version: "3.8"
+
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    ports:
+      - "9000:9000"   # webhook endpoint Alertmanager sends alerts to
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_NAME=${DB_NAME}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL}
+    depends_on:
+      - prometheus
+      - postgres
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    ports:
+      - "9093:9093"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus
+
+  postgres:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=incidents
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+
+
+volumes:
+  pgdata:
+
+# ============================================================
+# Setup:
+#   export OPENAI_API_KEY=your_key
+#   export LANGFUSE_PUBLIC_KEY=your_key      (from cloud.langfuse.com)
+#   export LANGFUSE_SECRET_KEY=your_key
+#   export LANGFUSE_HOST=https://cloud.langfuse.com
+#
+#   docker compose up -d --build
+#
+# What's running:
+#   app          http://localhost:8000   your monitored service
+#   prometheus   http://localhost:9090   scrapes app, evaluates alert rules
+#   alertmanager http://localhost:9093   forwards fired alerts to the agent
+#   agent        listens on :9000        wakes up automatically on alerts
+#   grafana      http://localhost:3000   dashboards (login: admin/admin)
+#   postgres     localhost:5432          long-term incident store
+#   airflow      http://localhost:8080   scheduled (non-interactive) agent runs
+#
+# Trigger an incident and watch the agent react automatically:
+#   curl "http://localhost:8000/orders/1?break_as=error"   (repeat a few times)
+#   docker compose logs agent          -> watch it investigate
+#   docker compose exec agent python store.py   -> see it saved
+#
+# For a manual, interactive run (with the y/n human-feedback step):
+#   docker compose exec agent python agent.py
+# ============================================================

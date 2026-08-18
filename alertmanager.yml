@@ -1,0 +1,9 @@
+route:
+  receiver: agent-webhook
+ 
+receivers:
+  - name: agent-webhook
+    webhook_configs:
+      - url: 'http://agent:9000/alert'
+        send_resolved: false
+ 

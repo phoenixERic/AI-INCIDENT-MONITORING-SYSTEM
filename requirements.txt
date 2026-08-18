@@ -1,0 +1,18 @@
+fastapi
+uvicorn[standard]
+
+opentelemetry-sdk
+opentelemetry-instrumentation-fastapi
+
+prometheus-fastapi-instrumentator
+
+# AI agent
+openai
+langgraph
+requests
+
+# Long-term store
+psycopg2-binary
+
+# Token/cost monitoring for the AI agent
+langfuse
